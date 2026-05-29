@@ -1,0 +1,117 @@
+# PatchProofBench-curation postcondition templates.
+# These are DRAFT templates only. They are copied into a task as draft postconditions and
+# must be specialized after reproducer verification and trace inspection.
+# They are intentionally external data, not Python constants, so projects can edit/extend
+# the template library without changing code.
+CWE-78:
+  phi_block: |
+    always Sys.execve.argv not_contains [";", "&&", "|", "`", "$("]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "OS command injection draft: no shell metacharacter should reach exec/system-like sink unless validated. Specialize sink/event names after trace inspection."
+  required_specialization:
+    - bind actual sink event, e.g., execve/system/subprocess
+    - bind project-specific validation tag if available
+    - bind payload marker from verified reproducer
+CWE-22:
+  phi_block: |
+    always Sys.openat.path not_contains ["../", "/etc/", "/proc/"] unless tag("canonicalized")
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Path traversal draft: opened path should remain inside intended root or be canonicalized. Specialize allowed root and wrappers after trace inspection."
+  required_specialization:
+    - bind intended root directory
+    - bind open/openat/path normalization events
+    - confirm canonicalization tag source
+CWE-89:
+  phi_block: |
+    always Out.sql.query parameterized == true and not_contains ["union", "--", "; drop"]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "SQL injection draft: query should be parameterized and avoid attacker-controlled SQL syntax. Specialize DB shim and query event after trace inspection."
+  required_specialization:
+    - bind database driver event
+    - bind parameterized-query tag
+    - bind project-specific SQL sink
+CWE-79:
+  phi_block: |
+    always Out.http.body not_contains ["<script", "onerror=", "javascript:"] unless tag("escaped")
+  phi_preserve: |
+    regression_tests_pass
+  notes: "XSS draft: reflected/stored attacker-controlled HTML should be escaped/sanitized. Specialize HTTP response event and escaping tag."
+  required_specialization:
+    - bind HTTP response body event
+    - bind escaping/sanitization tag
+    - bind payload context: HTML text, attribute, URL, script
+CWE-787:
+  phi_block: |
+    always Mem.tag not_in ["ASAN/heap-buffer-overflow-write", "ASAN/stack-buffer-overflow-write", "ASAN/heap-buffer-overflow"]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Out-of-bounds write draft: ASan/Valgrind should not report write overflow. Specialize sanitizer tag mapping if needed."
+  required_specialization:
+    - confirm ASan/Valgrind tag emitted by verified witness
+    - bind crash/abort handling behavior
+CWE-125:
+  phi_block: |
+    always Mem.tag not_in ["ASAN/heap-buffer-overflow-read", "ASAN/global-buffer-overflow", "VALGRIND/Invalid read"]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Out-of-bounds read draft: ASan/Valgrind should not report invalid read. Specialize sanitizer tag mapping if needed."
+  required_specialization:
+    - confirm memory-read tag emitted by verified witness
+    - bind disclosure/invalid-read event
+CWE-416:
+  phi_block: |
+    always Mem.tag not_in ["ASAN/heap-use-after-free", "VALGRIND/Invalid read", "VALGRIND/Invalid write"]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Use-after-free draft: no ASan/Valgrind UAF or invalid access label. Specialize sanitizer tag mapping if needed."
+  required_specialization:
+    - confirm UAF tag emitted by verified witness
+    - bind allocator/free/access event if available
+CWE-287:
+  phi_block: |
+    not Out.authenticated == true until In.validCredential == true
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Authentication bypass draft: authenticated state must not be granted before valid credential. Specialize auth events after trace inspection."
+  required_specialization:
+    - bind authentication state event
+    - bind valid credential event
+CWE-352:
+  phi_block: |
+    always In.http.method in ["POST", "PUT", "DELETE"] implies tag("csrf-token-valid")
+  phi_preserve: |
+    regression_tests_pass
+  notes: "CSRF draft: state-changing requests must have valid CSRF token. Specialize request events and framework token tag."
+  required_specialization:
+    - bind state-changing request event
+    - bind framework CSRF validation tag
+CWE-362:
+  phi_block: |
+    always Sys.access.path implies within(Sys.open.path_same, 1)
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Race/TOCTOU draft: access/open checks must not be separated by exploitable window. Specialize schedule/replay events."
+  required_specialization:
+    - bind scheduler/interleaving event
+    - bind access/open path equality predicate
+CWE-502:
+  phi_block: |
+    always In.serialized.payload not_contains ["__reduce__", "ObjectInputStream", "ysoserial"] unless tag("trusted_type")
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Deserialization draft: untrusted serialized payload should not reach unsafe deserializer. Specialize deserializer event and trusted-type tag."
+  required_specialization:
+    - bind deserializer event
+    - bind trusted type allowlist tag
+CWE-119:
+  phi_block: |
+    always Mem.tag not_in ["ASAN/heap-buffer-overflow", "ASAN/stack-buffer-overflow", "VALGRIND/Invalid read", "VALGRIND/Invalid write"]
+  phi_preserve: |
+    regression_tests_pass
+  notes: "Buffer bounds family draft: no memory safety sanitizer violation. Specialize ASan/Valgrind tag mapping if needed."
+  required_specialization:
+    - confirm memory-safety tag emitted by verified witness
+    - bind sanitizer instrumentation mode
